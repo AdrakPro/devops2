@@ -1,0 +1,14 @@
+keys/
+*.key
+*.pem
+.vagrant/
+*.box
+.env
+.env.*
+!.env.example
+*.retry
+*.swp
+*.swo
+*.swn
+*~
+.DS_Store
