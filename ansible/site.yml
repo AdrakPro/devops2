@@ -1,0 +1,14 @@
+---
+- name: Configure manager
+  hosts: manager
+  become: true
+  roles:
+    - common
+    - manager
+
+- name: Configure workers
+  hosts: workers
+  become: true
+  roles:
+    - common
+    - worker
