@@ -1,0 +1,7 @@
+- name: Join docker swarm
+  ansible.builtin.command: docker swarm join --token {{ hostvars[groups['manager'][0]]['swarm_worker_token'] }} {{ hostvars[groups['manager'][0]]['ansible_host'] }}:{{ swarm_port }}
+  register: swarm_join
+  changed_when: swarm_join.rc == 0
+  failed_when:
+    - swarm_join.rc != 0
+    - "'already part of a swarm' not in swarm_join.stderr"
