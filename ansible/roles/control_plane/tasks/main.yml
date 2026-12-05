@@ -1,0 +1,103 @@
+- name: Install htpasswd tool
+  ansible.builtin.apt:
+    name: apache2-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure registry cert directory
+  ansible.builtin.file:
+    path: /etc/docker/registry-certs
+    state: directory
+    mode: "0755"
+
+- name: Generate registry tls certificate
+  ansible.builtin.command: >-
+    openssl req -x509 -newkey rsa:2048 -nodes -days 365
+    -keyout /etc/docker/registry-certs/registry.key
+    -out /etc/docker/registry-certs/registry.crt
+    -subj "/CN={{ registry_host }}"
+    -addext "subjectAltName=IP:{{ registry_host }},DNS:ctl1"
+  args:
+    creates: /etc/docker/registry-certs/registry.crt
+
+- name: Generate registry htpasswd
+  ansible.builtin.shell: htpasswd -Bbn {{ registry_user }} {{ registry_password }} > /etc/docker/registry-certs/htpasswd
+  args:
+    creates: /etc/docker/registry-certs/htpasswd
+
+- name: Create registry cert secret
+  ansible.builtin.command: docker secret create registry_cert /etc/docker/registry-certs/registry.crt
+  register: secret_registry_cert
+  changed_when: secret_registry_cert.rc == 0
+  failed_when:
+    - secret_registry_cert.rc != 0
+    - "'already exists' not in secret_registry_cert.stderr | lower"
+
+- name: Create registry key secret
+  ansible.builtin.command: docker secret create registry_key /etc/docker/registry-certs/registry.key
+  register: secret_registry_key
+  changed_when: secret_registry_key.rc == 0
+  failed_when:
+    - secret_registry_key.rc != 0
+    - "'already exists' not in secret_registry_key.stderr | lower"
+
+- name: Create registry htpasswd secret
+  ansible.builtin.command: docker secret create registry_htpasswd /etc/docker/registry-certs/htpasswd
+  register: secret_registry_htpasswd
+  changed_when: secret_registry_htpasswd.rc == 0
+  failed_when:
+    - secret_registry_htpasswd.rc != 0
+    - "'already exists' not in secret_registry_htpasswd.stderr | lower"
+
+- name: Create portainer admin password secret
+  ansible.builtin.shell: printf '%s' "{{ portainer_admin_password }}" | docker secret create portainer_admin_password -
+  register: secret_portainer
+  changed_when: secret_portainer.rc == 0
+  failed_when:
+    - secret_portainer.rc != 0
+    - "'already exists' not in secret_portainer.stderr | lower"
+
+- name: Copy infra stack file
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../infra/docker-compose.yml"
+    dest: "{{ infra_compose_dest }}"
+    mode: "0644"
+
+- name: Deploy infra stack
+  ansible.builtin.command: docker stack deploy -c {{ infra_compose_dest }} {{ infra_stack }}
+  register: stack_deploy
+  changed_when: stack_deploy.rc == 0
+  environment:
+    REGISTRY_PORT: "{{ registry_port }}"
+    GITEA_HTTP_PORT: "{{ gitea_http_port }}"
+    GITEA_SSH_PORT: "{{ gitea_ssh_port }}"
+    PORTAINER_PORT: "{{ portainer_port }}"
+    CTL1_IP: "{{ registry_host }}"
+
+- name: Wait for gitea container
+  ansible.builtin.shell: docker ps | grep -q "{{ infra_stack }}_gitea"
+  register: gitea_wait
+  until: gitea_wait.rc == 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Create gitea admin
+  ansible.builtin.shell: |
+    cid=$(docker ps -qf name=gitea)
+    docker exec "$cid" gitea admin user create --username {{ gitea_admin }} --password {{ gitea_admin_password }} --email {{ gitea_admin_email }} --admin
+  register: gitea_admin_create
+  changed_when: gitea_admin_create.rc == 0
+  failed_when:
+    - gitea_admin_create.rc != 0
+    - "'already exists' not in gitea_admin_create.stderr"
+
+- name: Publish registry ca content
+  ansible.builtin.slurp:
+    src: /etc/docker/registry-certs/registry.crt
+  register: registry_ca_slurp
+
+- name: Store registry ca fact
+  ansible.builtin.set_fact:
+    registry_ca: "{{ registry_ca_slurp['content'] }}"

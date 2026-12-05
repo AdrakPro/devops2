@@ -1,3 +1,17 @@
 docker_package: docker.io
 docker_compose_package: docker-compose-v2
 swarm_port: 2377
+registry_host: "{{ hostvars[groups['manager'][0]]['ansible_host'] }}"
+registry_port: 5000
+registry_user: admin
+registry_password: "{{ lookup('env', 'REGISTRY_PASSWORD') | default('movie-registry', true) }}"
+registry_namespace: movie-viewer
+gitea_http_port: 3000
+gitea_ssh_port: 2222
+gitea_admin: gitea
+gitea_admin_password: "{{ lookup('env', 'GITEA_ADMIN_PASSWORD') | default('gitea-admin-pass', true) }}"
+gitea_admin_email: gitea@example.com
+portainer_port: 9000
+portainer_admin_password: "{{ lookup('env', 'PORTAINER_ADMIN_PASSWORD') | default('portainer-admin-pass', true) }}"
+infra_stack: infra
+infra_compose_dest: /opt/infra/docker-compose.yml
