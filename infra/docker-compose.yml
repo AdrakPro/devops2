@@ -22,6 +22,26 @@ services:
         constraints:
           - node.hostname == ctl1
 
+  gitea:
+    image: gitea/gitea:1.22
+    environment:
+      GITEA__server__DOMAIN: "${CTL1_IP}"
+      GITEA__server__SSH_DOMAIN: "${CTL1_IP}"
+      GITEA__server__ROOT_URL: "http://${CTL1_IP}:${GITEA_HTTP_PORT}/"
+      GITEA__server__SSH_PORT: "${GITEA_SSH_PORT}"
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__server__INSTALL_LOCK: "true"
+    ports:
+      - "${GITEA_HTTP_PORT}:3000"
+      - "${GITEA_SSH_PORT}:22"
+    volumes:
+      - gitea_data:/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == ctl1
+
 secrets:
   registry_cert:
     external: true
@@ -32,3 +52,4 @@ secrets:
 
 volumes:
   registry_data:
+  gitea_data:
