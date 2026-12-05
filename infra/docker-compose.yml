@@ -42,6 +42,22 @@ services:
         constraints:
           - node.hostname == ctl1
 
+  portainer:
+    image: portainer/portainer-ce:2.21
+    command: --admin-password-file /run/secrets/portainer_admin_password
+    ports:
+      - "${PORTAINER_PORT}:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    secrets:
+      - portainer_admin_password
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == ctl1
+
 secrets:
   registry_cert:
     external: true
@@ -49,7 +65,10 @@ secrets:
     external: true
   registry_htpasswd:
     external: true
+  portainer_admin_password:
+    external: true
 
 volumes:
   registry_data:
   gitea_data:
+  portainer_data:
