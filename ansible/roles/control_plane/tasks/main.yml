@@ -22,9 +22,10 @@
     creates: /etc/docker/registry-certs/registry.crt
 
 - name: Generate registry htpasswd
-  ansible.builtin.shell: htpasswd -Bbn {{ registry_user }} {{ registry_password }} > /etc/docker/registry-certs/htpasswd
+  ansible.builtin.shell: htpasswd -Bbn '{{ registry_user }}' '{{ registry_password }}' > /etc/docker/registry-certs/htpasswd
   args:
     creates: /etc/docker/registry-certs/htpasswd
+  no_log: true
 
 - name: Create registry cert secret
   ansible.builtin.command: docker secret create registry_cert /etc/docker/registry-certs/registry.crt
@@ -57,6 +58,7 @@
   failed_when:
     - secret_portainer.rc != 0
     - "'already exists' not in secret_portainer.stderr | lower"
+  no_log: true
 
 - name: Copy infra stack file
   ansible.builtin.copy:
@@ -75,10 +77,11 @@
     PORTAINER_PORT: "{{ portainer_port }}"
     CTL1_IP: "{{ registry_host }}"
 
-- name: Wait for gitea container
-  ansible.builtin.shell: docker ps | grep -q "{{ infra_stack }}_gitea"
-  register: gitea_wait
-  until: gitea_wait.rc == 0
+- name: Wait for gitea health
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ gitea_http_port }}/api/healthz"
+  register: gitea_health
+  until: gitea_health.status == 200
   retries: 30
   delay: 5
   changed_when: false
@@ -86,12 +89,13 @@
 - name: Create gitea admin
   ansible.builtin.shell: |
     cid=$(docker ps -qf name=gitea)
-    docker exec "$cid" gitea admin user create --username {{ gitea_admin }} --password {{ gitea_admin_password }} --email {{ gitea_admin_email }} --admin
+    docker exec "$cid" gitea admin user create --username {{ gitea_admin }} --password '{{ gitea_admin_password }}' --email {{ gitea_admin_email }} --admin --must-change-password=false
   register: gitea_admin_create
   changed_when: gitea_admin_create.rc == 0
   failed_when:
     - gitea_admin_create.rc != 0
     - "'already exists' not in gitea_admin_create.stderr"
+  no_log: true
 
 - name: Publish registry ca content
   ansible.builtin.slurp:
