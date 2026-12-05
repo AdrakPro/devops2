@@ -12,3 +12,30 @@
   roles:
     - common
     - worker
+
+- name: Deploy control plane
+  hosts: manager
+  become: true
+  roles:
+    - control_plane
+
+- name: Trust registry on all nodes
+  hosts: all
+  become: true
+  tasks:
+    - name: Ensure registry cert directory
+      ansible.builtin.file:
+        path: "/etc/docker/certs.d/{{ registry_host }}:{{ registry_port }}"
+        state: directory
+        mode: "0755"
+
+    - name: Install registry ca certificate
+      ansible.builtin.copy:
+        content: "{{ hostvars[groups['manager'][0]]['registry_ca'] | b64decode }}"
+        dest: "/etc/docker/certs.d/{{ registry_host }}:{{ registry_port }}/ca.crt"
+        mode: "0644"
+
+    - name: Restart docker
+      ansible.builtin.service:
+        name: docker
+        state: restarted
