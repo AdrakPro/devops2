@@ -5,13 +5,20 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$REPO_ROOT/.env"
 
 if [[ -f "$ENV_FILE" ]]; then
-    set -a
-    source "$ENV_FILE"
-    set +a
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+            name="${BASH_REMATCH[1]}"
+            if [[ ! -v "$name" ]]; then
+                export "$name=${BASH_REMATCH[2]}"
+            fi
+        fi
+    done < "$ENV_FILE"
 fi
 
 CTL1_IP="${CTL1_IP:-192.168.56.20}"
 SRV1_IP="${SRV1_IP:-192.168.56.21}"
+SRV2_IP="${SRV2_IP:-192.168.56.22}"
+SSH_KEY="${SSH_KEY:-keys/id_ed25519}"
 REGISTRY_HOST="${REGISTRY_HOST:-192.168.56.20}"
 REGISTRY_PORT="${REGISTRY_PORT:-5000}"
 REGISTRY_NAMESPACE="${REGISTRY_NAMESPACE:-movie-viewer}"
@@ -35,10 +42,6 @@ ctl1() {
 
 registry() {
     echo "$REGISTRY_HOST:$REGISTRY_PORT"
-}
-
-image_ref() {
-    echo "$(registry)/$REGISTRY_NAMESPACE/$1:$2"
 }
 
 newest_version() {
