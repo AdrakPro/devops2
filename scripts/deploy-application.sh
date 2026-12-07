@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-if [[ -z "${APP_VERSION:-}" ]]; then
+if [[ -n "${1:-}" ]]; then
+    APP_VERSION="$1"
+elif [[ -z "${APP_VERSION:-}" ]]; then
     APP_VERSION="$(newest_version)"
 fi
 if [[ -z "$APP_VERSION" ]]; then
