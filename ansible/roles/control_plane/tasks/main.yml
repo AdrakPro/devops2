@@ -95,7 +95,7 @@
 - name: Create gitea admin
   ansible.builtin.shell: |
     cid=$(docker ps -qf name=gitea)
-    docker exec "$cid" gitea admin user create --username {{ gitea_admin }} --password '{{ gitea_admin_password }}' --email {{ gitea_admin_email }} --admin --must-change-password=false
+    docker exec --user git "$cid" gitea admin user create --username {{ gitea_admin }} --password '{{ gitea_admin_password }}' --email {{ gitea_admin_email }} --admin --must-change-password=false
   register: gitea_admin_create
   changed_when: gitea_admin_create.rc == 0
   failed_when:
