@@ -60,6 +60,12 @@
     - "'already exists' not in secret_portainer.stderr | lower"
   no_log: true
 
+- name: Ensure infra stack directory
+  ansible.builtin.file:
+    path: "{{ infra_compose_dest | dirname }}"
+    state: directory
+    mode: "0755"
+
 - name: Copy infra stack file
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../infra/docker-compose.yml"
